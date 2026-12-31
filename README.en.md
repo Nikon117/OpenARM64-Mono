@@ -11,11 +11,19 @@ We want readers to be able to establish which functions the Player expects, foll
 A purely managed DLL contains intermediate language (IL) and metadata. The desktop Player and native plugins need target-platform implementations. On Android ARM64, Mono's just-in-time compiler (JIT) translates compatible IL into instructions for the device. No x86-64 CPU emulation is involved.
 
 ```mermaid
-flowchart LR
-    H["Native host"] -->|"il2cpp_runtime_invoke"| B["libil2cpp.so"]
-    B -->|"mono_runtime_invoke"| M["Unity Mono"]
-    M -->|"JIT"| P["C# Transform"]
-    P -->|"Twice callback"| H
+sequenceDiagram
+    participant H as C host
+    participant B as libil2cpp.so
+    participant M as Mono JIT
+    participant P as RoundTrip.dll
+    H->>B: il2cpp_runtime_invoke
+    B->>M: mono_runtime_invoke
+    M->>P: Transform(20)
+    P->>H: Twice(21) via InternalCall
+    H-->>P: 42
+    P-->>M: Int32
+    M-->>B: Boxed 42
+    B-->>H: Object*
 ```
 
 **1. Agree on an entry point.** Unity Player normally initiates the call. In this experiment a small [C host](examples/roundtrip/host.c) plays the caller and links directly to the bridge. The host knows just [21 functions](examples/roundtrip/bridge_api.h) and needs no Mono headers.

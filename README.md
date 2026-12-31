@@ -11,11 +11,19 @@
 纯托管 DLL 保存中间语言（IL）和元数据。桌面 Player 和原生插件需要目标平台的实现。这里用 Android ARM64 版 Mono 的即时编译器（JIT）把兼容的 IL 编译为设备指令，整个过程无需模拟 x86-64 处理器。
 
 ```mermaid
-flowchart LR
-    H["原生宿主"] -->|"il2cpp_runtime_invoke"| B["libil2cpp.so"]
-    B -->|"mono_runtime_invoke"| M["Unity Mono"]
-    M -->|"JIT"| P["C# Transform"]
-    P -->|"Twice 回调"| H
+sequenceDiagram
+    participant H as C 宿主
+    participant B as libil2cpp.so
+    participant M as Mono JIT
+    participant P as RoundTrip.dll
+    H->>B: il2cpp_runtime_invoke
+    B->>M: mono_runtime_invoke
+    M->>P: Transform(20)
+    P->>H: Twice(21) via InternalCall
+    H-->>P: 42
+    P-->>M: Int32
+    M-->>B: 装箱的 42
+    B-->>H: Object*
 ```
 
 **第一步，约定入口。** 完整应用由 Unity Player 发起调用。本实验用一个很小的 [C 宿主](examples/roundtrip/host.c) 扮演调用方，直接链接桥接库。宿主只认识 [21 个接口](examples/roundtrip/bridge_api.h)，无需包含 Mono 的头文件。
